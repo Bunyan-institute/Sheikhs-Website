@@ -32,15 +32,24 @@ Copy `.env.example` to `.env` (Docker) or `.env.local` (local) and set:
 | `UPLOAD_DIR` | Where uploaded files are stored (default `./data/uploads`) |
 | `UPLOAD_STORAGE` | `database` or `filesystem`. Defaults to `database` on Vercel + Postgres (no writable disk), `filesystem` elsewhere |
 | `MAX_UPLOAD_MB` | Upload size limit (default 500; 4 when files are stored in the database) |
+| `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Sends inquiry replies directly from a Gmail account over SMTP. Use a Google App Password, not your normal account password |
+| `RESEND_API_KEY` / `EMAIL_FROM` | Alternative sender. Verify the sending domain with Resend first |
+| `NEXT_PUBLIC_SITE_URL` | Base URL used to build links to published inquiry answers (defaults to the production site) |
 
 Create a unique administrator with `npm run seed:admin`. This idempotent command saves private login details in the Git-ignored `.env.admin-login.local` (mode 600) and configures a scrypt password hash and random session secret in `.env.local` and `.env.vercel`. To choose credentials, set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in the environment before running the command; the password is stored as a scrypt hash in app configuration. Use `npm run seed:admin -- --rotate` only when intentionally rotating the password and invalidating sessions.
 
 On Vercel, configure `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, and `ADMIN_SESSION_SECRET` as encrypted production variables, then deploy. Production refuses login when credentials are missing; demo credentials are available only in unconfigured development environments.
 
+### Free Gmail sending for inquiry replies
+
+For low-volume replies sent from `fuadtesfaye24@gmail.com`, enable Google 2-Step Verification and create an App Password in the Google Account security settings. Set `GMAIL_USER=fuadtesfaye24@gmail.com` and `GMAIL_APP_PASSWORD` to that generated password in local environment variables and Vercel Production. Never use the regular Gmail password or commit the App Password. Gmail's account security settings may not offer App Passwords for some managed or Advanced Protection accounts. The app sends through Gmail SMTP over TLS and awaits delivery before reporting success; Gmail's free accounts have sending limits.
+
+If using a Resend account instead, configure `RESEND_API_KEY` and `EMAIL_FROM` with a verified sending domain. Gmail SMTP takes priority when both provider configurations are present.
+
 ## What the admin manages
 
 Lectures, series, articles, fatwas, courses (lessons and exams), library, events (and registrations), media gallery,
-inquiries (including converting one into a fatwa), enrollments, certificates, the scholar profile, journey and
+inquiries (including private email responses or publishing a response as an anonymous fatwa), enrollments, certificates, the scholar profile, journey and
 qualifications, social links, the Play Store link and which public sections are shown. Content can be saved as a
 **draft** (hidden from the public site) or published. Audio, video, PDFs and images can be **uploaded** directly;
 files are stored under `UPLOAD_DIR` and served from `/uploads/…` with range support. **Backup** exports and restores

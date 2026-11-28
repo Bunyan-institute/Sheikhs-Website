@@ -851,17 +851,26 @@ const inquiryFromRow = (r: Row): InquiryRecord => ({
   status: (r.status as InquiryRecord["status"]) ?? "pending",
   notes: str(r.notes) ?? undefined,
   answer: str(r.answer) ?? undefined,
+  response_visibility: r.response_visibility === "public" || r.response_visibility === "private" ? r.response_visibility : undefined,
+  response_fatwa_slug: str(r.response_fatwa_slug) ?? undefined,
+  response_email_sent_at: str(r.response_email_sent_at) ?? undefined,
 });
 
-const inquiryCols = ["id", "question", "name", "email", "is_anonymous", "locale", "status", "notes", "answer", "created_at"];
+const inquiryCols = ["id", "question", "name", "email", "is_anonymous", "locale", "status", "notes", "answer", "created_at", "response_visibility", "response_fatwa_slug", "response_email_sent_at"];
 const inquiryArgs = (i: InquiryRecord): DbValue[] => [
   i.id, i.question, i.name ?? null, i.email ?? null, i.is_anonymous ? 1 : 0, i.locale, i.status,
-  i.notes ?? null, i.answer ?? null, i.created_at,
+  i.notes ?? null, i.answer ?? null, i.created_at, i.response_visibility ?? null, i.response_fatwa_slug ?? null, i.response_email_sent_at ?? null,
 ];
 
 export async function getAllInquiries(): Promise<InquiryRecord[]> {
   await ready();
   return (await queryAll<Row>("SELECT * FROM inquiries ORDER BY created_at DESC;")).map(inquiryFromRow);
+}
+
+export async function getInquiryById(id: string): Promise<InquiryRecord | null> {
+  await ready();
+  const row = await queryOne<Row>("SELECT * FROM inquiries WHERE id = ?;", [id]);
+  return row ? inquiryFromRow(row) : null;
 }
 
 export async function createInquiry(payload: {
@@ -903,6 +912,29 @@ export async function updateInquiryStatus(
   if (res.rowsAffected === 0) return null;
   const row = await queryOne<Row>("SELECT * FROM inquiries WHERE id = ?;", [id]);
   return row ? inquiryFromRow(row) : null;
+}
+
+export async function saveInquiryResponse(input: {
+  id: string;
+  answer: string;
+  visibility: "public" | "private";
+  fatwaSlug?: string;
+  emailSentAt?: string;
+}): Promise<InquiryRecord | null> {
+  await ready();
+  await execute(
+    `UPDATE inquiries SET answer = ?, response_visibility = ?, response_fatwa_slug = ?, response_email_sent_at = NULL, status = 'answered' WHERE id = ?;`,
+    [input.answer, input.visibility, input.fatwaSlug ?? null, input.id]
+  );
+  const row = await queryOne<Row>("SELECT * FROM inquiries WHERE id = ?;", [input.id]);
+  if (!row) return null;
+  revalidate();
+  return inquiryFromRow(row);
+}
+
+export async function markInquiryResponseEmailSent(id: string, sentAt: string): Promise<void> {
+  await ready();
+  await execute("UPDATE inquiries SET response_email_sent_at = ? WHERE id = ?;", [sentAt, id]);
 }
 
 export const deleteInquiry = (id: string) => remove("inquiries", id);

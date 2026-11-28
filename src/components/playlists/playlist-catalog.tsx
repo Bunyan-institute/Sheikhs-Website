@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
+import { useTranslations } from "next-intl";
 import { FolderKanban, Search, BookOpen } from "lucide-react";
 
 export interface PlaylistCatalogItem {
@@ -16,13 +17,8 @@ export interface PlaylistCatalogItem {
 export function PlaylistCatalog({ items, locale }: { items: PlaylistCatalogItem[]; locale: string }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
-  const labels = locale === "am"
-    ? { title: "የድምፅ ስብስቦችና ትምህርቶች", search: "በስም ፈልግ", all: "ሁሉም", playlist: "የድምፅ ስብስቦች", course: "ትምህርቶች", lessons: "ደርሶች", open: "ክፈት", empty: "ምንም አልተገኘም" }
-    : locale === "ar"
-    ? { title: "قوائم الصوت والدورات", search: "البحث بالاسم", all: "الكل", playlist: "قوائم التشغيل", course: "الدورات", lessons: "دروس", open: "فتح", empty: "لا توجد نتائج" }
-    : locale === "om"
-    ? { title: "Tarree Sagalee fi Barnootaa", search: "Maqaan barbaadi", all: "Hunda", playlist: "Tarree Sagalee", course: "Barnoota", lessons: "darsii", open: "Bani", empty: "Bu'aan hin argamne" }
-    : { title: "Audio Playlists & Courses", search: "Search by name", all: "All", playlist: "Audio playlists", course: "Courses", lessons: "lessons", open: "Open", empty: "No matching playlists or courses." };
+  const t = useTranslations("playlists");
+  const labels = { title: t("publicTitle"), search: t("publicSearch"), all: t("publicAll"), playlist: t("publicPlaylists"), course: t("publicCourses"), lessons: t("publicLessons"), open: t("publicOpen"), empty: t("publicEmpty") };
   const filtered = useMemo(() => {
     const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
     const needle = query.trim().toLocaleLowerCase(locale);

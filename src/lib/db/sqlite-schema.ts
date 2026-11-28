@@ -365,7 +365,14 @@ const MIGRATION_9: string[] = [
 // Admin-controlled availability switch for event tests. Existing exams remain open.
 const MIGRATION_10 = () => addColumnsIfMissing("event_tests", { is_open: "INTEGER NOT NULL DEFAULT 1" });
 
-const MIGRATIONS: Migration[] = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9, MIGRATION_10];
+// Track whether an inquiry response is private or published and whether its email was delivered.
+const MIGRATION_11 = () => addColumnsIfMissing("inquiries", {
+  response_visibility: "TEXT",
+  response_fatwa_slug: "TEXT",
+  response_email_sent_at: "TEXT",
+});
+
+const MIGRATIONS: Migration[] = [MIGRATION_1, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9, MIGRATION_10, MIGRATION_11];
 
 /** Re-runs the base CREATE ... IF NOT EXISTS statements (used after a legacy table is set aside). */
 export async function createMissingTables(): Promise<void> {

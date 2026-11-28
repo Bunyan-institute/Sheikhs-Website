@@ -17,7 +17,7 @@ export function VerifyForm() {
     e.preventDefault();
     const clean = code.trim().toUpperCase();
     if (!clean) {
-      setError("Please enter a valid certificate code.");
+      setError(t("invalidCode"));
       return;
     }
     router.push(`/verify/${encodeURIComponent(clean)}`);
@@ -42,13 +42,13 @@ export function VerifyForm() {
                   setCode(e.target.value);
                   setError(null);
                 }}
-                placeholder="e.g. MFM-2026-RIYAD-1001"
+                placeholder={sampleCode}
                 className="w-full text-xs sm:text-sm font-mono uppercase px-4 py-3 pe-12 border border-[#0F241C]/15 rounded-xl focus:outline-none focus:border-[#1B6A50] bg-[#EDF4F0]/50 tracking-wider text-[#0F241C]"
               />
               <button
                 type="submit"
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-[#1B6A50] hover:bg-[#0D3E2F] text-white rounded-lg cursor-pointer transition-colors"
-                title="Verify Certificate"
+                title={t("verifyButton")}
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -67,7 +67,7 @@ export function VerifyForm() {
 
         {/* Quick Sample Test */}
         <div className="pt-4 border-t border-[#0F241C]/10 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-[#0F241C]/60 gap-2">
-          <span>Want to test the anti-forgery verification system?</span>
+          <span>{t("testPrompt")}</span>
           <button
             onClick={() => {
               setCode(sampleCode);
@@ -75,7 +75,7 @@ export function VerifyForm() {
             }}
             className="inline-flex items-center gap-1 text-[#1B6A50] font-semibold hover:underline cursor-pointer"
           >
-            <span>Test Sample Code: {sampleCode}</span>
+            <span>{t("testSample", { code: sampleCode })}</span>
             <ArrowRight className="w-3.5 h-3.5 text-[#BF9A45]" />
           </button>
         </div>
@@ -86,30 +86,30 @@ export function VerifyForm() {
         <div className="bg-white border border-[#0F241C]/10 p-5 rounded-2xl space-y-1.5 shadow-xs">
           <div className="flex items-center gap-2 text-[#1B6A50] font-bold text-xs uppercase tracking-wider">
             <Lock className="w-3.5 h-3.5 text-[#BF9A45]" />
-            <span>Cryptographic Seal</span>
+            <span>{t("cryptographicSeal")}</span>
           </div>
           <p className="text-xs text-[#0F241C]/70 leading-relaxed font-sans">
-            Each certificate is embedded with an HMAC-SHA256 signature generated at the moment of scholarly approval.
+            {t("cryptographicSealText")}
           </p>
         </div>
 
         <div className="bg-white border border-[#0F241C]/10 p-5 rounded-2xl space-y-1.5 shadow-xs">
           <div className="flex items-center gap-2 text-[#1B6A50] font-bold text-xs uppercase tracking-wider">
             <CheckCircle2 className="w-3.5 h-3.5 text-[#BF9A45]" />
-            <span>Sanad Chain Registry</span>
+            <span>{t("sanadRegistry")}</span>
           </div>
           <p className="text-xs text-[#0F241C]/70 leading-relaxed font-sans">
-            Direct linkage to classical teaching halaqat, authentic curriculum, and accredited scholars.
+            {t("sanadRegistryText")}
           </p>
         </div>
 
         <div className="bg-white border border-[#0F241C]/10 p-5 rounded-2xl space-y-1.5 shadow-xs">
           <div className="flex items-center gap-2 text-[#1B6A50] font-bold text-xs uppercase tracking-wider">
             <Award className="w-3.5 h-3.5 text-[#BF9A45]" />
-            <span>Official Accreditation</span>
+            <span>{t("officialAccreditation")}</span>
           </div>
           <p className="text-xs text-[#0F241C]/70 leading-relaxed font-sans">
-            Issued under the auspices of Al-Fajr Islamic Foundation and Sheikh Muhammed Ferej Megeno.
+            {t("officialAccreditationText")}
           </p>
         </div>
       </div>

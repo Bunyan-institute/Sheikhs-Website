@@ -38,6 +38,9 @@ export interface InquiryRecord {
   status: "pending" | "answered" | "archived";
   notes?: string;
   answer?: string;
+  response_visibility?: "public" | "private";
+  response_fatwa_slug?: string;
+  response_email_sent_at?: string;
 }
 
 export interface EventRegistrationRecord {

@@ -15,6 +15,7 @@ import {
   getArticleByIdOrSlug,
   deleteArticle,
   saveFatwa,
+  getFatwaByIdOrSlug,
   deleteFatwa,
   saveCourse,
   getCourseByIdOrSlug,
@@ -38,6 +39,9 @@ import {
   saveMediaItem,
   deleteMediaItem,
   updateInquiryStatus,
+  getInquiryById,
+  saveInquiryResponse,
+  markInquiryResponseEmailSent,
   deleteInquiry,
   getProfile,
   updateProfile,
@@ -55,6 +59,7 @@ import { oembedEndpoint, parseMediaUrl } from "@/lib/media-source";
 import { estimateReadingMinutes } from "@/lib/rich-text";
 import { prepareArticleBody, renderArticleBody } from "@/lib/rich-text-server";
 import { UserError } from "@/lib/user-error";
+import { publicFatwaUrl, sendInquiryResponseEmail } from "@/lib/inquiry-email";
 import type { SectionMap } from "@/lib/api/types";
 import type { JourneyMilestone, QualificationRecord } from "@/lib/db/types";
 
@@ -580,6 +585,95 @@ export async function deleteInquiryAction(id: string) {
   const deleted = await deleteInquiry(id);
   refreshCache();
   return { success: deleted };
+}
+
+export async function replyToInquiryAction(data: {
+  inquiryId: string;
+  answer: string;
+  visibility: "public" | "private";
+  title?: string;
+  slug?: string;
+  category?: string;
+}) {
+  await assertAuthenticated();
+  const inquiry = await getInquiryById(data.inquiryId);
+  if (!inquiry) return { success: false as const, error: "This inquiry no longer exists." };
+
+  const answer = data.answer.trim();
+  if (answer.length < 2 || answer.length > 20000) {
+    return { success: false as const, error: "The response must be between 2 and 20,000 characters." };
+  }
+  if (data.visibility !== "public" && data.visibility !== "private") {
+    return { success: false as const, error: "Choose a public or private response." };
+  }
+  if (data.visibility === "private" && !inquiry.email) {
+    return { success: false as const, error: "A private email reply requires the asker’s email address." };
+  }
+
+  if (data.visibility === "private" && inquiry.response_visibility === "public" && inquiry.response_fatwa_slug) {
+    const previouslyPublished = await getFatwaByIdOrSlug(inquiry.response_fatwa_slug);
+    if (previouslyPublished) await deleteFatwa(previouslyPublished.id);
+  }
+
+  let publicUrl: string | undefined;
+  let fatwaSlug: string | undefined;
+  if (data.visibility === "public") {
+    const title = data.title?.trim() || inquiry.question.slice(0, 120);
+    const slug = data.slug?.trim().toLowerCase();
+    if (!title || !slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      return { success: false as const, error: "Provide a title and a URL slug using lowercase letters, numbers, and hyphens." };
+    }
+    const existingFatwa = await getFatwaByIdOrSlug(slug);
+    if (existingFatwa && inquiry.response_fatwa_slug !== slug) {
+      return { success: false as const, error: "That public URL is already in use. Choose another slug." };
+    }
+    const fatwa = await saveFatwa({
+      id: existingFatwa?.id,
+      title,
+      slug,
+      summary: inquiry.question.slice(0, 500),
+      question: inquiry.question,
+      answer,
+      locale: inquiry.locale,
+      direction: ["ar"].includes(inquiry.locale) ? "rtl" : "ltr",
+      categories: data.category ? [data.category] : ["inquiry"],
+      tags: ["community-question"],
+      published_at: new Date().toISOString(),
+      status: "published",
+    });
+    fatwaSlug = fatwa.slug;
+    publicUrl = publicFatwaUrl(fatwa.slug, inquiry.locale);
+  }
+
+  const updated = await saveInquiryResponse({
+    id: inquiry.id,
+    answer,
+    visibility: data.visibility,
+    fatwaSlug,
+    // Clear a prior delivery stamp when the answer is edited; only a fresh send restores it.
+  });
+  if (!updated) return { success: false as const, error: "The response could not be saved." };
+  refreshCache();
+
+  if (!inquiry.email) {
+    return { success: true as const, emailSent: false, emailError: "No email address was provided.", publicUrl, response: updated };
+  }
+  try {
+    await sendInquiryResponseEmail({
+      to: inquiry.email,
+      name: inquiry.name,
+      question: inquiry.question,
+      answer,
+      visibility: data.visibility,
+      publicUrl,
+    });
+    const sentAt = new Date().toISOString();
+    await markInquiryResponseEmailSent(inquiry.id, sentAt);
+    return { success: true as const, emailSent: true, response: { ...updated, response_email_sent_at: sentAt }, publicUrl };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Email could not be delivered.";
+    return { success: true as const, emailSent: false, emailError: message, response: updated, publicUrl };
+  }
 }
 
 export async function convertInquiryToFatwaAction(data: {

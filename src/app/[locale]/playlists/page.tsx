@@ -17,6 +17,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
       ? "قوائم التشغيل ومجلدات الدروس"
       : locale === "om"
       ? "Kutaalee fi Tarree Darsii"
+      : locale === "om"
+      ? "Kutaalee fi Galmee Darsii"
       : "Playlists & Lesson Folders";
 
   const description =
@@ -24,6 +26,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
       ? "የኡስታዝ ሙሐመድ ፈረጅ የተሟሉ የድምፅና ምስል ትምህርቶች በቁጥር በተደረደሩ አቃፊዎችና የደርስ ስብስቦች።"
       : locale === "ar"
       ? "مكتبة الدروس المنهجية والسلاسل العلمية المرتبة في مجلدات وقوائم تشغيل لفضيلة الشيخ محمد فرج."
+      : locale === "om"
+      ? "Sagantaalee sagalee fi viidiyoo Sheek Muhammed Ferej tartiiba barnootaatiin qindaaʼan."
       : "Official audio and video ders collections of Sheikh Muhammed Ferej, organized in sequential numbered folders.";
 
   return {
@@ -77,7 +81,7 @@ export default async function PlaylistsPage({ params }: { params: Promise<{ loca
           ? "አቃፊዎችና የደርስ ስብስቦች"
           : locale === "ar"
           ? "قوائم التشغيل"
-          : "Playlists & Folders",
+          : locale === "om" ? "Kutaalee fi Galmeewwan" : "Playlists & Folders",
       url: `${siteUrl}/${locale}/playlists`,
     },
   ]);
@@ -94,11 +98,11 @@ export default async function PlaylistsPage({ params }: { params: Promise<{ loca
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <span className="font-arabic text-sm text-[#E6D3A3] font-bold" dir="rtl">
-                  قوائم التشغيل والدروس المنهجية
+                  {locale === "am" ? "የደርስ ስብስቦችና ሥርዓተ ትምህርት" : locale === "ar" ? "قوائم التشغيل والدروس المنهجية" : locale === "om" ? "Tarree darsii fi barnoota qindaaʼe" : "Playlists and structured curricula"}
                 </span>
                 <span className="star-sep text-[#BF9A45]" />
                 <span className="text-xs uppercase tracking-widest text-[#E6D3A3]/85 font-semibold">
-                  Structured Study Curricula
+                  {locale === "am" ? "የተደራጀ የትምህርት ሥርዓት" : locale === "ar" ? "مناهج دراسية منظمة" : locale === "om" ? "Qajeelfama barnootaa qindaaʼe" : "Structured Study Curricula"}
                 </span>
               </div>
               <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl text-[#EDF4F0] font-bold">
@@ -108,7 +112,7 @@ export default async function PlaylistsPage({ params }: { params: Promise<{ loca
                   ? "قوائم التشغيل ومجلدات الدروس"
                   : locale === "om"
                   ? "Kutaalee fi Tarree Darsii"
-                  : "Playlists & Lesson Folders"}
+                  : locale === "om" ? "Kutaalee fi Galmee Darsii" : "Playlists & Lesson Folders"}
               </h1>
             </div>
             <p className="text-xs sm:text-sm text-[#EDF4F0]/80 max-w-xl font-sans leading-relaxed">
@@ -116,7 +120,7 @@ export default async function PlaylistsPage({ params }: { params: Promise<{ loca
                 ? `በኡስታዝ ሙሐመድ ፈረጅ የተሰጡ ${totalDerses}+ የተሟሉ የድምፅ ደርሶች በ ${publishedFolders.length} የተደራጁ አቃፊዎች ውስጥ ይገኛሉ። ደርሶቹን በቅደም ተከተል ያዳምጡና ያውርዱ።`
                 : locale === "ar"
                 ? `أكثر من ${totalDerses} درس منهجي في ${publishedFolders.length} مجلداً علمياً مرتباً تسلسلياً مع إمكانية الاستماع المباشر والتحميل السريع.`
-                : `Over ${totalDerses}+ sequential audio and video lessons arranged in ${publishedFolders.length} dedicated curriculum folders.`}
+                : locale === "om" ? `Darsii sagalee fi viidiyoo ${totalDerses}+ tartiibaan galmee barnootaa ${publishedFolders.length} keessatti qindaaʼan.` : `Over ${totalDerses}+ sequential audio and video lessons arranged in ${publishedFolders.length} dedicated curriculum folders.`}
             </p>
           </div>
         </div>

@@ -19,11 +19,15 @@ import {
   Loader2,
   ExternalLink,
   MessageSquare,
+  Send,
+  Globe2,
+  LockKeyhole,
 } from "lucide-react";
 import {
   updateInquiryStatusAction,
   deleteInquiryAction,
   convertInquiryToFatwaAction,
+  replyToInquiryAction,
 } from "../actions";
 import type { InquiryRecord } from "@/lib/db/types";
 
@@ -47,6 +51,14 @@ export function InquiriesClient({ initialInquiries }: { initialInquiries: Inquir
   const [fatwaAnswer, setFatwaAnswer] = useState("");
   const [fatwaCategory, setFatwaCategory] = useState("fiqh");
   const [isConverting, setIsConverting] = useState(false);
+
+  const [isReplyModalOpen, setIsReplyModalOpen] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [replyVisibility, setReplyVisibility] = useState<"public" | "private">("private");
+  const [replyTitle, setReplyTitle] = useState("");
+  const [replySlug, setReplySlug] = useState("");
+  const [replyCategory, setReplyCategory] = useState("fiqh");
+  const [isReplying, setIsReplying] = useState(false);
 
   const filteredInquiries = inquiries.filter((inq) => {
     if (statusFilter !== "all" && inq.status !== statusFilter) return false;
@@ -105,6 +117,55 @@ export function InquiriesClient({ initialInquiries }: { initialInquiries: Inquir
     );
     setFatwaCategory("fiqh");
     setIsConvertModalOpen(true);
+  };
+
+  const openReplyModal = (inq: InquiryRecord) => {
+    setSelectedInquiry(inq);
+    setReplyText(inq.answer || "");
+    setReplyVisibility(inq.response_visibility || "private");
+    setReplyTitle(inq.question.slice(0, 120));
+    setReplySlug(inq.response_fatwa_slug || inq.question.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || `answer-${inq.id.slice(-8).toLowerCase()}`);
+    setReplyCategory("fiqh");
+    setIsReplyModalOpen(true);
+  };
+
+  const handleReplySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedInquiry) return;
+    setIsReplying(true);
+    try {
+      const result = await replyToInquiryAction({
+        inquiryId: selectedInquiry.id,
+        answer: replyText,
+        visibility: replyVisibility,
+        ...(replyVisibility === "public" ? { title: replyTitle, slug: replySlug, category: replyCategory } : {}),
+      });
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+      if (result.response) {
+        setInquiries((items) => items.map((item) => item.id === selectedInquiry.id ? result.response! : item));
+      } else {
+        setInquiries((items) => items.map((item) => item.id === selectedInquiry.id ? {
+          ...item,
+          status: "answered",
+          answer: replyText.trim(),
+          response_visibility: replyVisibility,
+          response_fatwa_slug: replyVisibility === "public" ? replySlug : undefined,
+          response_email_sent_at: undefined,
+        } : item));
+      }
+      setIsReplyModalOpen(false);
+      setFeedback(result.emailSent
+        ? `Reply saved · Email sent${result.publicUrl ? ` · ${result.publicUrl}` : ""}`
+        : `Reply saved${result.publicUrl ? ` · ${result.publicUrl}` : ""} · Email not sent: ${result.emailError}`);
+      router.refresh();
+    } catch (err: any) {
+      toast.error(tCommon("error") + ": " + err.message);
+    } finally {
+      setIsReplying(false);
+    }
   };
 
   const handleConvertSubmit = async (e: React.FormEvent) => {
@@ -276,6 +337,18 @@ export function InquiriesClient({ initialInquiries }: { initialInquiries: Inquir
                     </p>
                   </div>
 
+                  {inq.answer && (
+                    <div className={`rounded-md border p-4 ${inq.response_visibility === "public" ? "border-emerald-200 bg-emerald-50/70" : "border-sky-200 bg-sky-50/70"}`}>
+                      <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wide">
+                        {inq.response_visibility === "public" ? <Globe2 className="h-3.5 w-3.5 text-emerald-700" /> : <LockKeyhole className="h-3.5 w-3.5 text-sky-700" />}
+                        <span>{inq.response_visibility === "public" ? t("publishedAnswer") : t("privateAnswer")}</span>
+                        <span className="font-normal normal-case tracking-normal text-[#636E72]">{inq.response_email_sent_at ? `· ${t("emailSent")}` : inq.email ? `· ${t("emailNotSent")}` : `· ${t("noEmailAddress")}`}</span>
+                        {inq.response_fatwa_slug && <Link href={`/${inq.locale}/fatwas/${inq.response_fatwa_slug}`} target="_blank" className="font-semibold text-emerald-800 underline">{t("openPublished")}</Link>}
+                      </div>
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#2D3436]">{inq.answer}</p>
+                    </div>
+                  )}
+
                   {/* Submitter Info & Notes */}
                   <div className="flex flex-wrap items-center gap-4 text-xs text-[#636E72]">
                     <div className="flex items-center gap-1.5">
@@ -312,6 +385,13 @@ export function InquiriesClient({ initialInquiries }: { initialInquiries: Inquir
 
                 {/* Action Toolbar */}
                 <div className="flex md:flex-col items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[#F0EAE1]">
+                  <button
+                    onClick={() => openReplyModal(inq)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#1B5E20] bg-white hover:bg-emerald-50 text-[#1B5E20] text-xs font-semibold transition-colors cursor-pointer w-full md:w-auto justify-center"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{inq.answer ? t("editReply") : t("replyAction")}</span>
+                  </button>
                   <button
                     onClick={() => openConvertModal(inq)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#1B5E20] hover:bg-[#154a19] text-white text-xs font-semibold transition-colors cursor-pointer w-full md:w-auto justify-center"
@@ -372,6 +452,66 @@ export function InquiriesClient({ initialInquiries }: { initialInquiries: Inquir
           </div>
         )}
       </div>
+
+      {isReplyModalOpen && selectedInquiry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+          <div className="my-8 w-full max-w-2xl space-y-4 rounded-lg bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-[#E0D8CE] pb-3">
+              <div>
+                <h2 className="font-heading text-lg font-bold text-[#2D3436]">{t("replyTitle")}</h2>
+                <p className="mt-1 text-xs text-[#636E72]">{t("replyHelp")}</p>
+              </div>
+              <button type="button" onClick={() => setIsReplyModalOpen(false)} aria-label="Close reply dialog"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="rounded-md border border-[#F0EAE1] bg-[#FBF9F5] p-3 text-sm text-[#2D3436]">
+              <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#636E72]">{t("questionFrom", { name: selectedInquiry.name || t("anonymous") })}</span>
+              <p className="whitespace-pre-wrap">{selectedInquiry.question}</p>
+              <p className="mt-2 text-xs text-[#636E72]">{selectedInquiry.email || t("noEmail")}</p>
+            </div>
+            <form onSubmit={handleReplySubmit} className="space-y-4">
+              <fieldset className="grid gap-3 sm:grid-cols-2">
+                <label className={`cursor-pointer rounded-md border p-3 ${replyVisibility === "private" ? "border-[#1B5E20] bg-emerald-50" : "border-[#E0D8CE]"}`}>
+                  <input type="radio" name="replyVisibility" value="private" checked={replyVisibility === "private"} onChange={() => setReplyVisibility("private")} className="mr-2 accent-[#1B5E20]" />
+                  <span className="text-sm font-bold text-[#2D3436]">{t("privateOption")}</span>
+                  <span className="mt-1 block pl-6 text-xs text-[#636E72]">{t("privateHelp")}</span>
+                </label>
+                <label className={`cursor-pointer rounded-md border p-3 ${replyVisibility === "public" ? "border-[#1B5E20] bg-emerald-50" : "border-[#E0D8CE]"}`}>
+                  <input type="radio" name="replyVisibility" value="public" checked={replyVisibility === "public"} onChange={() => setReplyVisibility("public")} className="mr-2 accent-[#1B5E20]" />
+                  <span className="text-sm font-bold text-[#2D3436]">{t("publicOption")}</span>
+                  <span className="mt-1 block pl-6 text-xs text-[#636E72]">{t("publicHelp")}</span>
+                </label>
+              </fieldset>
+              {replyVisibility === "public" && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-[#2D3436]">{t("publicTitle")}
+                    <input required maxLength={160} value={replyTitle} onChange={(e) => setReplyTitle(e.target.value)} className="mt-1 w-full rounded border border-[#E0D8CE] px-3 py-2 text-sm" />
+                  </label>
+                  <label className="text-xs font-semibold text-[#2D3436]">{t("publicSlug")}
+                    <input required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={replySlug} onChange={(e) => setReplySlug(e.target.value)} className="mt-1 w-full rounded border border-[#E0D8CE] px-3 py-2 text-sm" />
+                  </label>
+                  <label className="text-xs font-semibold text-[#2D3436] sm:col-span-2">{t("replyCategory")}
+                    <select value={replyCategory} onChange={(e) => setReplyCategory(e.target.value)} className="mt-1 w-full rounded border border-[#E0D8CE] bg-white px-3 py-2 text-sm">
+                      <option value="fiqh">Fiqh</option><option value="aqeedah">Aqeedah</option><option value="ibadah">Ibadah</option><option value="muamalat">Muamalat</option><option value="family">Family</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+              <label className="block text-xs font-semibold text-[#2D3436]">{t("replyAnswer")}
+                <textarea required minLength={2} maxLength={20000} rows={9} value={replyText} onChange={(e) => setReplyText(e.target.value)} className="mt-1 w-full rounded border border-[#E0D8CE] px-3 py-2 text-sm leading-relaxed" />
+              </label>
+              {!selectedInquiry.email && <p className="rounded bg-amber-50 p-3 text-xs text-amber-900">{t("noEmailNotice")}</p>}
+              {selectedInquiry.email && <p className="text-xs text-[#636E72]">{t("emailNotice", { email: selectedInquiry.email })}</p>}
+              <div className="flex justify-end gap-2 border-t border-[#E0D8CE] pt-3">
+                <button type="button" onClick={() => setIsReplyModalOpen(false)} className="rounded px-4 py-2 text-xs font-semibold text-[#636E72] hover:bg-[#F5F1EB]">{tCommon("cancel")}</button>
+                <button type="submit" disabled={isReplying} className="inline-flex items-center gap-2 rounded bg-[#1B5E20] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">
+                  {isReplying && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {t(replyVisibility === "public" ? "sendPublic" : "sendPrivate")}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Convert to Public Fatwa Modal */}
       {isConvertModalOpen && (
