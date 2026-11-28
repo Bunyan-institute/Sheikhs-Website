@@ -79,8 +79,8 @@ export function getDatabasePath(): string {
 
 function sqlite(): Client {
   if (!sqliteInstance) {
-    const url = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || `file:${getDatabasePath()}`;
-    const authToken = process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN;
+    const url = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || process.env.MY_PREFIX_TURSO_DATABASE_URL || `file:${getDatabasePath()}`;
+    const authToken = process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN || process.env.MY_PREFIX_TURSO_AUTH_TOKEN;
     sqliteInstance = createClient({
       url,
       authToken,
@@ -93,7 +93,7 @@ async function sqliteReady(): Promise<Client> {
   const client = sqlite();
   if (!pragmaDone) {
     pragmaDone = true;
-    const url = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL;
+    const url = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || process.env.MY_PREFIX_TURSO_DATABASE_URL;
     if (!url || url.startsWith("file:")) {
       try {
         await client.execute("PRAGMA journal_mode = WAL;");
